@@ -10,7 +10,7 @@ Personal signed Void Linux packages (x86_64, glibc), built by GitHub Actions.
 Every six hours, and on each push, the workflow:
 
 1. checks upstream (`scripts/plan.py`): `mangowc`, `kisslock`, `simple-*` and `glance`
-   follow the newest commit, `fetch` and `dwl` the newest release;
+   follow the newest commit, `fetch`, `dwl` and `hp-mute-leds` the newest release;
 2. builds only packages whose exact `version_revision` is not published yet, or that
    need a rebuild because a Void library changed;
 3. adds them to the unchanged packages from the last release, signs, publishes, and

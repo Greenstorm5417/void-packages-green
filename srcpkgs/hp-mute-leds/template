@@ -1,0 +1,23 @@
+# Template file for 'hp-mute-leds'
+pkgname=hp-mute-leds
+version=1.0.0
+revision=1
+_commit=93286ff083fdb4973982e732b3eba8c246a13f20
+build_style=gnu-makefile
+make_use_env=yes
+make_build_args="PREFIX=/usr"
+hostmakedepends="pkg-config"
+makedepends="pulseaudio-devel"
+short_desc="Mute LED daemon for the HP Envy x360 14-fa0xxx"
+maintainer="Greenstorm5417 <130579625+Greenstorm5417@users.noreply.github.com>"
+license="MIT"
+homepage="https://github.com/Greenstorm5417/hp-mute-leds"
+distfiles="https://github.com/Greenstorm5417/hp-mute-leds/archive/${_commit}.tar.gz"
+checksum=3da748e2ee768044f9ec435f01485e02a5d4a20244bcabb4b74ae17bc3257bb5
+# Tuned for a Ryzen 8840HS (Zen 4). -flto-partition=one is GCC's full LTO.
+CFLAGS="-O3 -march=znver4 -mtune=znver4 -flto=auto -flto-partition=one -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3"
+LDFLAGS="-O3 -march=znver4 -mtune=znver4 -flto=auto -flto-partition=one"
+
+post_install() {
+	vlicense LICENSE
+}

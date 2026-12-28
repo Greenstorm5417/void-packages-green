@@ -22,6 +22,7 @@ TRACK = {
     "simple-gui-login": ("head", None, None),
     "fetch": ("tag", None, None),
     "dwl": ("tag", None, None),
+    "hp-mute-leds": ("tag", None, None),
 }
 
 
