@@ -22,7 +22,7 @@ To rebuild after editing a template or patch, raise `revision` in that template.
 
 ## Use
 
-    # /etc/xbps.d/10-green.conf
+    # /etc/xbps.d/00-green.conf (sorts before Void's own repo)
     repository=https://github.com/Greenstorm5417/void-packages-green/releases/latest/download
 
 Copy the file in `keys/` to `/var/db/xbps/keys/`.
