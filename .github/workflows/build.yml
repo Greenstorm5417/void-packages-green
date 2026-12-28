@@ -1,27 +1,70 @@
 name: Build packages
 
 on:
+  schedule:
+    - cron: '23 */6 * * *'
   push:
     branches: [main]
-    paths: ['srcpkgs/**', '.github/workflows/build.yml']
-  pull_request:
+    paths: ['srcpkgs/**', 'scripts/**', '.github/workflows/build.yml']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: build
 
 jobs:
+  # Finds new upstream versions and lists the packages that are not published yet.
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      pkgs: ${{ steps.plan.outputs.pkgs }}
+    container:
+      image: ghcr.io/void-linux/void-glibc-full:latest
+    steps:
+      - name: Prepare container
+        run: |
+          xbps-install -Syu xbps
+          xbps-install -yu
+          xbps-install -y bash git python3 ca-certificates tar
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Plan
+        id: plan
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Empty root that trusts Void's keys and ours, for the library check.
+          mkdir -p /tmp/libcheck/var/db/xbps/keys /tmp/libcheck/conf
+          cp /var/db/xbps/keys/*.plist keys/*.plist /tmp/libcheck/var/db/xbps/keys/
+          xbps-install -r /tmp/libcheck -C /tmp/libcheck/conf -S \
+            --repository="https://github.com/$GITHUB_REPOSITORY/releases/latest/download" \
+            --repository=https://repo-default.voidlinux.org/current
+          pkgs=$(python3 scripts/plan.py --check-libs)
+          echo "to build: $pkgs"
+          echo "pkgs=$pkgs" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.plan.outputs.pkgs != '[]'
+        with:
+          name: templates
+          path: srcpkgs
+
   # Runs third-party build code, so it never sees the signing key.
   build:
+    needs: plan
+    if: needs.plan.outputs.pkgs != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
-        pkg: [dwl, fetch, glance, kisslock, simple-bar, simple-gui-login, simple-osd]
+        pkg: ${{ fromJSON(needs.plan.outputs.pkgs) }}
     container:
       image: ghcr.io/void-linux/void-glibc-full:latest
       options: --privileged
@@ -34,15 +77,17 @@ jobs:
           xbps-install -yu
           xbps-install -y bash git curl tar zstd util-linux shadow
           useradd -m -G xbuilder builder
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          persist-credentials: false
+          name: templates
+          path: srcpkgs
       - name: Build ${{ matrix.pkg }}
         env:
           PKG: ${{ matrix.pkg }}
         run: |
           git clone -q --depth 1 https://github.com/void-linux/void-packages /home/builder/vp
-          cp -r srcpkgs/* /home/builder/vp/srcpkgs/
+          rm -rf "/home/builder/vp/srcpkgs/$PKG"
+          cp -r "srcpkgs/$PKG" /home/builder/vp/srcpkgs/
           echo XBPS_CHROOT_CMD=uchroot >> /home/builder/vp/etc/conf
           chown -R builder:builder /home/builder/vp
           su builder -c 'cd ~/vp && ./xbps-src binary-bootstrap'
@@ -54,10 +99,11 @@ jobs:
           path: out/*.xbps
           if-no-files-found: error
 
-  # Signs and publishes. Runs no package code.
+  # Adds the new packages to the previous release's, signs and publishes.
+  # Runs no package code. Packages that failed to build keep their old version.
   publish:
-    needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.pkgs != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -65,35 +111,83 @@ jobs:
     environment: release
     container:
       image: ghcr.io/void-linux/void-glibc-full:latest
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Prepare container
+        shell: sh
         run: |
           xbps-install -Syu xbps
           xbps-install -yu
-          xbps-install -y bash github-cli tar zstd
+          xbps-install -y bash git github-cli tar zstd
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: repo
-          merge-multiple: true
+          path: /tmp/new
+      - name: Collect packages
+        id: collect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PKGS: ${{ needs.plan.outputs.pkgs }}
+        run: |
+          set -euo pipefail
+          mkdir /tmp/repo
+          gh release download --repo "$GITHUB_REPOSITORY" --dir /tmp/repo --pattern '*.xbps' --pattern '*.sig2'
+          built=()
+          for pkg in $(tr -d '[]",' <<< "$PKGS"); do
+            t=/tmp/new/templates/$pkg/template
+            ver=$(sed -n 's/^version=//p' "$t")_$(sed -n 's/^revision=//p' "$t")
+            file=$pkg-$ver.x86_64.xbps
+            # Only accept exactly the file this job was meant to produce.
+            [[ -f /tmp/new/pkg-$pkg/$file ]] || { echo "::warning::$pkg did not build, keeping the old version"; continue; }
+            [[ $(xbps-uhelper binpkgver "/tmp/new/pkg-$pkg/$file") == "$pkg-$ver" ]]
+            rm -f /tmp/repo/"$pkg"-[0-9]*
+            cp "/tmp/new/pkg-$pkg/$file" /tmp/repo/
+            rm -rf "srcpkgs/$pkg"; cp -r "/tmp/new/templates/$pkg" srcpkgs/
+            built+=("$pkg-$ver")
+          done
+          echo "built=${built[*]}" >> "$GITHUB_OUTPUT"
+          ls -l /tmp/repo
       - name: Sign
+        if: steps.collect.outputs.built != ''
         env:
           SIGNING_KEY: ${{ secrets.XBPS_SIGNING_KEY }}
         run: |
+          set -euo pipefail
           umask 077
           test -n "$SIGNING_KEY"
           printf '%s\n' "$SIGNING_KEY" > /tmp/key.pem
-          cd repo
-          xbps-rindex -a *.xbps
+          cd /tmp/repo
+          xbps-rindex -a ./*.xbps
           xbps-rindex --sign --signedby void-packages-green --privkey /tmp/key.pem "$PWD"
-          xbps-rindex --sign-pkg --privkey /tmp/key.pem *.xbps
+          xbps-rindex --sign-pkg --privkey /tmp/key.pem ./*.xbps
           rm -f /tmp/key.pem
-          chmod 644 *
-          ls -l
-      - name: Publish release
+          chmod 644 ./*
+      - name: Commit version bumps and publish
+        if: steps.collect.outputs.built != ''
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: build-${{ github.run_number }}-${{ github.run_attempt }}
-        run: >
-          gh release create "$TAG" repo/* --repo "$GITHUB_REPOSITORY"
-          --target "$GITHUB_SHA" --title "$TAG" --latest
-          --notes "Signed XBPS packages built from $GITHUB_SHA"
+          BUILT: ${{ steps.collect.outputs.built }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$PWD"
+          git add srcpkgs
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -qm "Update $BUILT"
+            git -c credential.helper= -c credential.helper='!gh auth git-credential' \
+              push -q origin HEAD:main
+          fi
+          gh release create "$TAG" /tmp/repo/* --repo "$GITHUB_REPOSITORY" \
+            --target "$(git rev-parse HEAD)" --title "$TAG" --latest --notes "Rebuilt: $BUILT"
+          # Keep the five newest releases for rollback.
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,createdAt \
+            --jq 'sort_by(.createdAt) | reverse | .[5:][].tagName | select(startswith("build-"))' |
+            while read -r old; do
+              gh release delete "$old" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+            done

@@ -1,6 +1,8 @@
+diff --git a/fetch.c b/fetch.c
+index f79fbf4..1a23d58 100644
 --- a/fetch.c
 +++ b/fetch.c
-@@ -814,8 +814,6 @@
+@@ -902,8 +902,6 @@ static int detect_distro(char *out, int maxlen) {
    strncpy(out, "macos", maxlen-1);
    return 1;
  #else
@@ -9,15 +11,15 @@
    return detect_distro_os_release(out, maxlen);
  #endif
  }
-@@ -905,6 +903,7 @@
+@@ -993,6 +991,7 @@ static char custom_label[MAX_CUSTOM][64];
  static char custom_value[MAX_CUSTOM][256];
  static int custom_count = 0;
  static int is_refresh_pass = 0;     // 1 during the animation refresh tick
 +static char info_primary[8] = "a7ebc0", info_secondary[8] = "cae2d0", info_tertiary[8] = "b9e3f2";
- static char label_color[16] = "35"; // default magenta
+ static char label_color[32] = "35"; // default magenta
  static int config_height = 0;       // 0 = auto (match info lines)
  static float size_scale = 1.0f;
-@@ -999,6 +998,20 @@
+@@ -1115,6 +1114,20 @@ static void load_config(void) {
      if (*line == '#' || *line == '\0')
        continue;
  
@@ -38,7 +40,7 @@
      // Check for key=value settings
      if (strncmp(line, "label_color=", 12) == 0) {
        char *val = line + 12;
-@@ -1257,8 +1270,25 @@
+@@ -1356,8 +1369,30 @@ static void add_info(const char *label, const char *fmt, ...) {
    va_end(ap);
  
    char line[MAX_LINE_LEN];
@@ -59,15 +61,20 @@
 +  else if (!strcmp(label, "Swap")) key = "󰓡 swap    ";
 +  else if (!strcmp(label, "Disk (/)")) key = "󰋊 /       ";
 +  else if (!strcmp(label, "Disk (/home/green)")) key = "󰋊 ~/      ";
-+  else if (!strncmp(label, "Battery", 7)) key = "󰁹 battery ";
++  else if (!strcmp(label, "Battery")) key = "󰁹 battery ";
++  char peripheral[80];
++  if (!strncmp(label, "Battery (", 9)) {
++    snprintf(peripheral, sizeof(peripheral), "󰁹 %.*s", (int)strlen(label) - 10, label + 9);
++    key = peripheral;
++  }
 +  unsigned r=255,g=255,b=255;
 +  sscanf(color, "%2x%2x%2x", &r,&g,&b);
 +  snprintf(line, sizeof(line), "  \033[1;38;2;%u;%u;%um%s\033[0m » %s", r,g,b,key,val);
+   sanitize_text(line);
  
    // Refresh tick: replace the field's line in place. Initial pass: always
-   // append a new line (so gathers that emit multiple rows, like multi-GPU,
-@@ -1387,8 +1417,10 @@
-   gethostname(host, sizeof(host));
+@@ -1504,8 +1539,10 @@ static void gather_title(void) {
+   gethostname(host, sizeof(host) - 1);
  
    char line[MAX_LINE_LEN];
 -  snprintf(line, sizeof(line), "\033[1;%sm%s\033[0m@\033[1;%sm%s\033[0m",
@@ -79,7 +86,7 @@
    add_line(line);
  
    // separator
-@@ -1403,7 +1435,7 @@
+@@ -1520,7 +1557,7 @@ static void gather_title(void) {
      pos += sep_char_len;
    }
    sep[pos] = '\0';
@@ -88,7 +95,7 @@
  }
  
  static void gather_os(void) {
-@@ -1446,7 +1478,7 @@
+@@ -1563,7 +1600,7 @@ static void gather_os(void) {
    struct utsname u;
    uname(&u);
  
@@ -97,7 +104,7 @@
  #endif
  }
  
-@@ -1499,7 +1531,7 @@
+@@ -1616,7 +1653,7 @@ static void gather_host(void) {
  static void gather_kernel(void) {
    struct utsname u;
    uname(&u);
@@ -106,7 +113,7 @@
  }
  
  static void gather_uptime(void) {
-@@ -2433,7 +2465,23 @@
+@@ -2550,7 +2587,23 @@ static void gather_cpu(void) {
  
    if (name[0]) {
      if (cores > 0 && max_ghz > 0)
@@ -131,7 +138,7 @@
      else if (cores > 0)
        add_info("CPU", "%s (%d)", name, cores);
      else
-@@ -2715,8 +2763,7 @@
+@@ -2998,8 +3051,7 @@ static void gather_memory(void) {
    float total_gib = total / 1073741824.0f;
    int pct = (int)((total - avail) * 100 / total);
    const char *color = pct >= 80 ? "31" : pct >= 50 ? "93" : "32";
@@ -141,7 +148,7 @@
  #else
    long long total = 0, avail = 0;
    FILE *fp = fopen("/proc/meminfo", "r");
-@@ -2740,8 +2787,7 @@
+@@ -3023,8 +3075,7 @@ static void gather_memory(void) {
    // Color: green <50%, yellow 50-79%, red 80%+
    const char *color = pct >= 80 ? "31" : pct >= 50 ? "93" : "32";
  
@@ -151,7 +158,7 @@
  #endif
  }
  
-@@ -2777,9 +2823,10 @@
+@@ -3060,9 +3111,10 @@ static void gather_swap(void) {
    int pct = (int)(used * 100 / total);
    const char *color = pct >= 80 ? "31" : pct >= 50 ? "93" : "32";
  
@@ -165,47 +172,64 @@
    else
      add_info("Swap", "%.2f MiB / %.2f MiB (\033[%sm%d%%\033[0m)",
               used / 1024.0f, total / 1024.0f, color, pct);
-@@ -2796,7 +2843,7 @@
-   float total_gib = (float)st.f_blocks * (float)st.f_frsize / (1024 * 1024 * 1024);
-   float free_gib = (float)st.f_bfree * (float)st.f_frsize / (1024 * 1024 * 1024);
-   float used_gib = total_gib - free_gib;
--  int pct = (int)(used_gib * 100 / total_gib);
-+  int pct = (int)lroundf(used_gib * 100 / total_gib);
+@@ -3079,7 +3131,7 @@ static void gather_disk_one(const char *path) {
+   double total_bytes = (double)st.f_blocks * st.f_frsize;
+   double free_bytes = (double)st.f_bfree * st.f_frsize;
+   double used_bytes = total_bytes - free_bytes;
+-  int pct = (int)(used_bytes * 100 / total_bytes);
++  int pct = (int)lround(used_bytes * 100 / total_bytes);
    const char *color = pct >= 80 ? "31" : pct >= 50 ? "93" : "32";
  
-   char label[64];
-@@ -2830,8 +2877,8 @@
+   double divisor = 1024.0 * 1024.0 * 1024.0; // GiB by default
+@@ -3123,8 +3175,8 @@ static void gather_disk_one(const char *path) {
  #endif
  
    if (fstype[0])
--    add_info(label, "%.2f GiB / %.2f GiB (\033[%sm%d%%\033[0m) - %s",
--             used_gib, total_gib, color, pct, fstype);
-+    add_info(label, "%.2f GiB / %.2f GiB (%d%%) · %s",
-+             used_gib, total_gib, pct, fstype);
+-    add_info(label, "%.2f %s / %.2f %s (\033[%sm%d%%\033[0m) - %s",
+-             used_val, unit, total_val, unit, color, pct, fstype);
++    add_info(label, "%.2f %s / %.2f %s (%d%%) · %s",
++             used_val, unit, total_val, unit, pct, fstype);
    else
-     add_info(label, "%.2f GiB / %.2f GiB (\033[%sm%d%%\033[0m)", used_gib,
-              total_gib, color, pct);
-@@ -3040,16 +3087,9 @@
-   else
-     snprintf(label, sizeof(label), "Battery");
- 
--  if (capacity >= 0) {
--    const char *color = capacity >= 50 ? "32" : capacity >= 20 ? "93" : "31";
--    if (time_str[0] && status[0])
--      add_info(label, "\033[%sm%d%%\033[0m (%s) [%s]", color, capacity,
--               time_str, status);
--    else if (status[0])
--      add_info(label, "\033[%sm%d%%\033[0m [%s]", color, capacity, status);
--    else
--      add_info(label, "\033[%sm%d%%\033[0m", color, capacity);
--  }
-+  if (capacity >= 0)
-+    add_info("Battery", "%d%% %s", capacity, status);
-+
- #endif
+     add_info(label, "%.2f %s / %.2f %s (\033[%sm%d%%\033[0m)", 
+              used_val, unit, total_val, unit, color, pct);
+@@ -3190,7 +3242,11 @@ static void battery_label(const char *bat_name, char *label, size_t size) {
+   int len = strlen(model);
+   while (len > 0 && model[len - 1] == ' ')
+     model[--len] = '\0';
+-  snprintf(label, size, "Battery (%s)", model[0] ? model : bat_name);
++  // The laptop's own battery needs no name; peripherals keep theirs.
++  if (strncmp(bat_name, "BAT", 3) == 0)
++    snprintf(label, size, "Battery");
++  else
++    snprintf(label, size, "Battery (%s)", model[0] ? model : bat_name);
  }
  
-@@ -4326,11 +4366,7 @@
+ // Prints one line for a single power_supply entry. Returns 1 if there was a
+@@ -3249,17 +3305,16 @@ static int gather_one_battery(const char *bat_name) {
+ 
+   if (capacity < 0)
+     return 0;
++  // A peripheral that is switched off reports 0% and an unknown status.
++  if (capacity == 0 && strcmp(status, "Unknown") == 0)
++    return 0;
+ 
+   char label[80];
+   battery_label(bat_name, label, sizeof(label));
+-  const char *color = capacity >= 50 ? "32" : capacity >= 20 ? "93" : "31";
+-  if (time_str[0] && status[0])
+-    add_info(label, "\033[%sm%d%%\033[0m (%s) [%s]", color, capacity,
+-             time_str, status);
+-  else if (status[0])
+-    add_info(label, "\033[%sm%d%%\033[0m [%s]", color, capacity, status);
++  if (status[0])
++    add_info(label, "%d%% %s", capacity, status);
+   else
+-    add_info(label, "\033[%sm%d%%\033[0m", color, capacity);
++    add_info(label, "%d%%", capacity);
+   return 1;
+ }
+ 
+@@ -4776,11 +4831,7 @@ int main(int argc, char **argv) {
          int ci = id - F_CUSTOM_BASE;
          add_info(custom_label[ci], "%s", custom_value[ci]);
        } else if (id == F_COLORS) {

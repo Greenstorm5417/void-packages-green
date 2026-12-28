@@ -1,7 +1,7 @@
 # Template file for 'dwl'
 pkgname=dwl
 version=0.9
-revision=1
+revision=2
 _commit=98bea2c27f99c549023fb394bfd983a439d8ccb9
 build_style=gnu-makefile
 make_use_env=yes
@@ -17,6 +17,9 @@ license="GPL-3.0-or-later"
 homepage="https://codeberg.org/dwl/dwl"
 distfiles="https://codeberg.org/dwl/dwl/archive/${_commit}.tar.gz"
 checksum=635c1c352c32f2e69d7acf95053ed6178e8614b51485f221bae78255b0bf3e3d
+# Tuned for a Ryzen 8840HS (Zen 4). -flto-partition=one is GCC's full LTO.
+CFLAGS="-O3 -march=znver4 -mtune=znver4 -flto=auto -flto-partition=one -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3"
+LDFLAGS="-O3 -march=znver4 -mtune=znver4 -flto=auto -flto-partition=one"
 
 pre_build() {
 	cp ${FILESDIR}/config.h config.h

@@ -1,0 +1,27 @@
+# Template file for 'mangowc'
+# Tracks upstream's main branch; scripts/plan.py updates version/_commit/checksum.
+pkgname=mangowc
+version=0.19.22.git1798451245
+revision=3
+_commit=3c004dd89f69ce299c74147e0ee63bbaeb268bc0
+build_style=meson
+configure_args="-Dxwayland=enabled"
+conf_files="/etc/mango/config.conf /etc/mango/config.toml"
+hostmakedepends="pkg-config wayland-devel"
+makedepends="cJSON-devel wlroots0.20-devel pcre2-devel scenefx-devel pango-devel"
+depends="xorg-server-xwayland"
+short_desc="Dwl-based wayland compositor using scenefx (git main)"
+maintainer="Greenstorm5417 <130579625+Greenstorm5417@users.noreply.github.com>"
+license="GPL-3.0-or-later"
+homepage="https://github.com/mangowm/mango"
+distfiles="https://github.com/mangowm/mango/archive/${_commit}.tar.gz"
+checksum=911dd88c96278bedade566c7f19335376332fa50b17c12605db93edcfc54fde3
+# Tuned for a Ryzen 8840HS (Zen 4). -flto-partition=one is GCC's full LTO.
+CFLAGS="-O3 -march=znver4 -mtune=znver4 -flto=auto -flto-partition=one -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3"
+LDFLAGS="-O3 -march=znver4 -mtune=znver4 -flto=auto -flto-partition=one"
+
+post_patch() {
+	# These come after our flags and would override them.
+	vsed -i meson.build -e "/^ *'-g',$/d" -e "/^ *'-O2',$/d" \
+		-e "s/commit_hash = 'release'/commit_hash = '${_commit:0:7}'/"
+}

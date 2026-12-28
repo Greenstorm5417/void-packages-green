@@ -1,21 +1,31 @@
 # void-packages-green
 
-Personal Void Linux (x86_64 glibc) packages, built by GitHub Actions and signed.
+Personal signed Void Linux packages (x86_64, glibc), built by GitHub Actions.
 
-Packages: `dwl`, `fetch`, `glance`, `kisslock`, `simple-bar`, `simple-gui-login`, `simple-osd`.
-`dwl` and `simple-gui-login` have one user's settings compiled in.
+**The C packages are compiled for Zen 4 (`-march=znver4`) and will crash on older CPUs.**
+`dwl` and `simple-gui-login` also contain one user's personal configuration.
 
-Use it by putting this in `/etc/xbps.d/10-green.conf`:
+## How it works
 
-    repository=https://github.com/Greenstorm5417/void-packages-green/releases/latest/download/
+Every six hours, and on each push, the workflow:
 
-The signing key's public half is in `keys/`; its file name is the fingerprint.
+1. checks upstream (`scripts/plan.py`): `mangowc`, `kisslock`, `simple-*` and `glance`
+   follow the newest commit, `fetch` and `dwl` the newest release;
+2. builds only packages whose exact `version_revision` is not published yet, or that
+   need a rebuild because a Void library changed;
+3. adds them to the unchanged packages from the last release, signs, publishes, and
+   commits the new versions.
 
-## Updating a package
+If a build fails, for example because a patch no longer applies, the old package stays.
 
-    ./update.sh kisslock            # newest upstream commit
-    ./update.sh kisslock <commit>   # a specific commit
+To rebuild after editing a template or patch, raise `revision` in that template.
 
-This pins the commit and checksum and bumps `revision`. Review the diff, then
-commit and push. Nothing changes until a pin is changed here.
-To rebuild against newer Void libraries, bump `revision` and push.
+## Use
+
+    # /etc/xbps.d/10-green.conf
+    repository=https://github.com/Greenstorm5417/void-packages-green/releases/latest/download
+
+Copy the file in `keys/` to `/var/db/xbps/keys/`.
+
+`mangowc` has the same name as Void's package. Run `xbps-pkgdb -m repolock mangowc` so
+it always comes from here.

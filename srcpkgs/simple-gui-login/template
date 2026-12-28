@@ -1,7 +1,7 @@
 # Template file for 'simple-gui-login'
 pkgname=simple-gui-login
 version=0.1
-revision=1
+revision=2
 _commit=02b889535d4bf2a754484c0e5200dce7275a7150
 build_style=gnu-makefile
 make_use_env=yes
@@ -14,6 +14,13 @@ license="MIT"
 homepage="https://github.com/Greenstorm5417/Simple-Gui-Login"
 distfiles="https://github.com/Greenstorm5417/Simple-Gui-Login/archive/${_commit}.tar.gz"
 checksum=3d169735c2df7fdc3aa7529188afca079183f9f3960a3221f50c06f563f2db83
+# Tuned for a Ryzen 8840HS (Zen 4). -flto-partition=one is GCC's full LTO.
+CFLAGS="-O3 -march=znver4 -mtune=znver4 -flto=auto -flto-partition=one -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3"
+LDFLAGS="-O3 -march=znver4 -mtune=znver4 -flto=auto -flto-partition=one"
+
+post_patch() {
+	vsed -i Makefile -e 's/^CFLAGS = -O2 /CFLAGS += /' -e 's/^LDFLAGS = /LDFLAGS += /'
+}
 
 post_install() {
 	vlicense LICENSE
