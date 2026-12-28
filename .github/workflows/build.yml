@@ -25,13 +25,15 @@ jobs:
     container:
       image: ghcr.io/void-linux/void-glibc-full:latest
       options: --privileged
+      volumes:
+        - /dev:/dev
     steps:
       - name: Prepare container
         run: |
           xbps-install -Syu xbps
           xbps-install -yu
           xbps-install -y bash git curl tar zstd util-linux shadow
-          useradd -m builder
+          useradd -m -G xbuilder builder
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -41,6 +43,7 @@ jobs:
         run: |
           git clone -q --depth 1 https://github.com/void-linux/void-packages /home/builder/vp
           cp -r srcpkgs/* /home/builder/vp/srcpkgs/
+          echo XBPS_CHROOT_CMD=uchroot >> /home/builder/vp/etc/conf
           chown -R builder:builder /home/builder/vp
           su builder -c 'cd ~/vp && ./xbps-src binary-bootstrap'
           su builder -c "cd ~/vp && ./xbps-src -j\$(nproc) pkg $PKG"
