@@ -1,0 +1,16 @@
+# Template file for 'glance'
+pkgname=glance
+version=0.1.0
+revision=1
+_commit=7c0a2ef04fa1448d73bf9b42e3cd0066a3416f8e
+build_style=cargo
+short_desc="Face presence and unlock daemon"
+maintainer="Greenstorm5417 <130579625+Greenstorm5417@users.noreply.github.com>"
+license="MIT"
+homepage="https://github.com/Greenstorm5417/glance"
+distfiles="https://github.com/Greenstorm5417/glance/archive/${_commit}.tar.gz"
+checksum=0fb7146beeb6e05147828a5857900fade30eb83fe05b8837221abed13744fb88
+
+post_install() {
+	vlicense LICENSE
+}

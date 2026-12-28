@@ -1,0 +1,18 @@
+# Template file for 'fetch'
+pkgname=fetch
+version=2.3.0
+revision=1
+_commit=7b19d22c2d8e4b7b2295cc625c9fdf87adcabbcd
+build_style=gnu-makefile
+make_use_env=yes
+make_build_args="PREFIX=/usr"
+short_desc="Animated ASCII system information tool"
+maintainer="Greenstorm5417 <130579625+Greenstorm5417@users.noreply.github.com>"
+license="ISC"
+homepage="https://github.com/areofyl/fetch"
+distfiles="https://github.com/areofyl/fetch/archive/${_commit}.tar.gz"
+checksum=bd0c04ddbf589825016306431b55f16a58816c9608b6167a8687bd1988d8a3e2
+
+post_install() {
+	vlicense LICENSE
+}

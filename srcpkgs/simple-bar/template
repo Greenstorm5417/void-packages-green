@@ -1,0 +1,14 @@
+# Template file for 'simple-bar'
+pkgname=simple-bar
+version=0.1.0
+revision=1
+_commit=336e3361839a9c46c539684a5f466b1350a43c90
+build_style=cargo
+hostmakedepends="pkg-config"
+makedepends="cairo-devel pango-devel libglib-devel fontconfig-devel dbus-devel"
+short_desc="Simple Wayland status bar"
+maintainer="Greenstorm5417 <130579625+Greenstorm5417@users.noreply.github.com>"
+license="custom:Unlicensed"
+homepage="https://github.com/Greenstorm5417/Simple-Bar"
+distfiles="https://github.com/Greenstorm5417/Simple-Bar/archive/${_commit}.tar.gz"
+checksum=b12dd73387c494845c55fec2307270fd490521ce5d83ca28eef447c6a1f01639

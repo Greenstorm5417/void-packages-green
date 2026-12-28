@@ -1,0 +1,14 @@
+# Template file for 'simple-osd'
+pkgname=simple-osd
+version=0.1.0
+revision=1
+_commit=63e938234834d78e18f9cf045c0eb0a392fb6f5e
+build_style=cargo
+hostmakedepends="pkg-config"
+makedepends="libxkbcommon-devel"
+short_desc="Simple Wayland on-screen display"
+maintainer="Greenstorm5417 <130579625+Greenstorm5417@users.noreply.github.com>"
+license="custom:Unlicensed"
+homepage="https://github.com/Greenstorm5417/Simple-OSD"
+distfiles="https://github.com/Greenstorm5417/Simple-OSD/archive/${_commit}.tar.gz"
+checksum=7ebbdda8d508afad5665466371c8e5e0ea9233742a137b2be69ffcab28062049

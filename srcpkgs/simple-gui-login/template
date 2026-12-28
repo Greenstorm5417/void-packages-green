@@ -1,0 +1,20 @@
+# Template file for 'simple-gui-login'
+pkgname=simple-gui-login
+version=0.1
+revision=1
+_commit=02b889535d4bf2a754484c0e5200dce7275a7150
+build_style=gnu-makefile
+make_use_env=yes
+make_build_args="PREFIX=/usr"
+hostmakedepends="pkg-config python3-Pillow"
+makedepends="pam-devel"
+short_desc="Minimal graphical console login (configured for user green)"
+maintainer="Greenstorm5417 <130579625+Greenstorm5417@users.noreply.github.com>"
+license="MIT"
+homepage="https://github.com/Greenstorm5417/Simple-Gui-Login"
+distfiles="https://github.com/Greenstorm5417/Simple-Gui-Login/archive/${_commit}.tar.gz"
+checksum=3d169735c2df7fdc3aa7529188afca079183f9f3960a3221f50c06f563f2db83
+
+post_install() {
+	vlicense LICENSE
+}
