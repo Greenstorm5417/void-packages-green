@@ -1,9 +1,9 @@
 # Template file for 'mangowc'
 # Tracks upstream's main branch; scripts/plan.py updates version/_commit/checksum.
 pkgname=mangowc
-version=0.19.22.git1798467977
+version=0.19.23.git1798517409
 revision=1
-_commit=39b5b595c5f04b01edd22e183a6e8725d147bfa0
+_commit=c2dfcc45cc3c2f6e8efef02706dc8b4098dba4e8
 build_style=meson
 configure_args="-Dxwayland=enabled"
 conf_files="/etc/mango/config.conf /etc/mango/config.toml"
@@ -15,7 +15,7 @@ maintainer="Greenstorm5417 <130579625+Greenstorm5417@users.noreply.github.com>"
 license="GPL-3.0-or-later"
 homepage="https://github.com/mangowm/mango"
 distfiles="https://github.com/mangowm/mango/archive/${_commit}.tar.gz"
-checksum=fde0f4d9e5c36c214474a5db1c058bc78593f26d782de7950037c5b40c42a606
+checksum=a6fb8e146cf41d3c6b072dc0d593e33cd53ae455f90de7bde6a1f573680dc14b
 # Tuned for a Ryzen 8840HS (Zen 4). -flto-partition=one is GCC's full LTO.
 CFLAGS="-O3 -march=znver4 -mtune=znver4 -flto=auto -flto-partition=one -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3"
 LDFLAGS="-O3 -march=znver4 -mtune=znver4 -flto=auto -flto-partition=one"
